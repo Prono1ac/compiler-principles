@@ -1,0 +1,8 @@
+# Build and run artifacts
+out/
+*.exe
+*.obj
+*.o
+
+# Local lab report
+*.docx

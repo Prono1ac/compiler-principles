@@ -1,0 +1,3 @@
+x := 1; /* line one
+   # := <> inside comment
+*/ y := 2; z :=/*gap*/3 #
