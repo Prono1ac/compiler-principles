@@ -1,5 +1,18 @@
 #include "lexer.h"
 
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#ifdef CONST
+#undef CONST
+#endif
+#endif
+
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -15,6 +28,21 @@ namespace {
 const int kExitUsageOrIo = 2;//参数错误，打不开
 const int kExitLexicalErrors = 1;//扫描成功，但是源码存在词法错误
 
+fs::path pathFromArg(const std::string& arg) {
+#ifdef _WIN32
+    if (arg.empty()) return {};
+    const int wideLen =
+        MultiByteToWideChar(CP_ACP, 0, arg.data(), static_cast<int>(arg.size()), nullptr, 0);
+    if (wideLen > 0) {
+        std::wstring wide(static_cast<std::size_t>(wideLen), L'\0');
+        MultiByteToWideChar(CP_ACP, 0, arg.data(), static_cast<int>(arg.size()), wide.data(),
+                            wideLen);
+        return fs::path(wide);
+    }
+#endif
+    return fs::path(arg);
+}
+
 // 返回value（标识符和常数是下标，其他是-1用"-"占位）
 std::string tokenValueText(const Token& token) {
     if (token.category == TokClass::ID || token.category == TokClass::CONST) {
@@ -23,7 +51,7 @@ std::string tokenValueText(const Token& token) {
     return "-";
 }
 
-//返回属性字例如if是（1，x）
+//返回属性字例如if是（1，-）类别号+自身值
 std::string tokenText(const Token& token) {
     return "(" + std::to_string(static_cast<int>(token.category)) + ", " + tokenValueText(token) + ")";
 }
@@ -36,19 +64,19 @@ std::string errorText(const LexError& error) {
 bool writeWholeFile(const fs::path& path, const std::string& displayPath, const std::string& content,std::string& why) {
     std::ofstream out(path, std::ios::binary | std::ios::trunc);//二进制模式
     if (!out) {
-        why = "cannot open output file: " + displayPath;
+        why = "无法打开输出文件: " + displayPath;
         return false;
     }//打开失败
 
     out << content;
     if (!out) {
-        why = "cannot write output file: " + displayPath;
+        why = "无法写入输出文件: " + displayPath;
         return false;
     }//写入失败
 
     out.close();
     if (!out) {
-        why = "cannot close output file: " + displayPath;
+        why = "无法关闭输出文件: " + displayPath;
         return false;
     }
     return true;
@@ -59,15 +87,15 @@ bool readWholeFile(const fs::path& path, const std::string& displayPath, std::st
                    std::string& why) {
     std::ifstream in(path, std::ios::binary);
     if (!in) {
-        why = "cannot open source file: " + displayPath;
+        why = "无法打开源文件: " + displayPath;
         return false;
     }
 
     std::ostringstream buffer;
-    buffer << in.rdbuf();//文件缓冲区指针
+    buffer << in.rdbuf();//文件缓冲区指针，一次性读整个文件
 
     if (in.bad()) {
-        why = "cannot read source file: " + displayPath;
+        why = "无法读取源文件: " + displayPath;
         return false;
     }
     content = buffer.str();
@@ -83,7 +111,7 @@ int fail(const std::string& message) {
 //打印帮助用法
 int usage(const std::string& message) {
     std::cerr << message << "\n";
-    std::cerr << "usage: mini_lexer.exe <source.mini> [-o <outdir>]\n";
+    std::cerr << "用法: mini_lexer.exe <source.mini> [-o <outdir>]\n";
     return kExitUsageOrIo;
 }
 
@@ -94,34 +122,34 @@ int main(int argc, char** argv) {
     // argc 是参数数量，argv 保存参数字符串；argv[0] 是程序名。
     const std::vector<std::string> args(argv, argv + argc);//argv转成vector
 
-    if (args.size() < 2) return usage("error: missing source file argument");
+    if (args.size() < 2) return usage("错误: 缺少源文件路径参数");
 
     const std::string sourceText = args[1];//源文件路径
     std::string outDirText = "out";//输出默认路径
 
     for (std::size_t i = 2; i < args.size(); ++i) {
         if (args[i] == "-o") {
-            if (i + 1 >= args.size()) return usage("error: '-o' requires a directory argument");//-o后面必须还有参数
+            if (i + 1 >= args.size()) return usage("错误: '-o' 后缺少输出目录参数");//-o后面必须还有参数
             outDirText = args[++i];//输出目录
         } else {
-            return usage("error: unknown argument: " + args[i]);
+            return usage("错误: 未知参数: " + args[i]);
         }
     }
 
     //  把整个源文件读成字符串，并准备输出目录。
-    const fs::path sourcePath(sourceText);
+    const fs::path sourcePath = pathFromArg(sourceText);
     std::string source;
     std::string why;
 
-    if (!readWholeFile(sourcePath, sourceText, source, why)) return fail("error: " + why);
+    if (!readWholeFile(sourcePath, sourceText, source, why)) return fail("错误: " + why);//读整个源程序
 
-    const fs::path outDir(outDirText);
+    const fs::path outDir = pathFromArg(outDirText);
     std::error_code ec;//接收错误码
     fs::create_directories(outDir, ec);//创建目录
 
     if (ec && !fs::is_directory(outDir))//如果创建错误，且outDir不是已经存在的路径
      {
-        return fail("error: cannot create output directory: " + outDirText + " (" + ec.message() +
+        return fail("错误: 无法创建输出目录: " + outDirText + " (" + ec.message() +
                     ")");
     }
 
@@ -172,7 +200,7 @@ int main(int argc, char** argv) {
     for (const Output& output : outputs) {
         const std::string displayPath = outDirText + "/" + output.name;
         if (!writeWholeFile(outDir / output.name, displayPath, *output.content, why)) {
-            return fail("error: " + why);
+            return fail("错误: " + why);
         }//写失败
     }
 

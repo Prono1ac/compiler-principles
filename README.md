@@ -42,7 +42,7 @@ build.bat
 等价命令：
 
 ```bat
-g++ -std=c++17 -O2 -Wall -Wextra -pedantic -static -o mini_lexer.exe src\main.cpp src\lexer.cpp
+g++ -std=c++17 -O2 -Wall -Wextra -pedantic -finput-charset=UTF-8 -fexec-charset=UTF-8 -static -o mini_lexer.exe src\main.cpp src\lexer.cpp
 ```
 
 `-static` 静态链接 libstdc++/libgcc/winpthread，`mini_lexer.exe` 只依赖系统 DLL（KERNEL32 / UCRT），拷到其它机器可直接运行。若本机 MinGW 不支持 `-static`，改用 `-static-libgcc -static-libstdc++`。
@@ -136,14 +136,14 @@ tokens=N identifiers=N constants=N errors=N
 |---|---|
 | `<` 后接 `=` / `>` | `LE` / `NE`，否则 `LT` |
 | `>` 后接 `=` | `GE`，否则 `GT` |
-| `:` 后接 `=` | `ASSIGN`；否则报 `expected '=' after ':'`，只消费 `:`，继续扫描 |
+| `:` 后接 `=` | `ASSIGN`；否则报 `':' 后缺少 '='`，只消费 `:`，继续扫描 |
 | `/` 后接 `*` | 跳过注释；否则 `SLASH` |
-| 数字后紧跟字母 | 消费整个连续字母数字串，报 `malformed number '<run>'`，不产生任何单词 |
-| 数值 > 2147483647 | 报 `integer constant out of range '<lexeme>'`，不产生 `CONST` |
-| 其它未定义字符 | 报 `illegal character '<c>'`，只消费该字符；不可打印/非 ASCII 字节显示为 `'\xNN'` |
-| 注释到 EOF 未闭合 | 在 `/*` 起始位置报 `unterminated comment`，扫描结束 |
-| EOF 前没有 `#` | 在 EOF 处报 `missing terminator '#'`，仍输出 `END` |
-| 空文件 | 报 `1:1: missing terminator '#'`，`tokens.txt` 只有 `(0, -)` |
+| 数字后紧跟字母 | 消费整个连续字母数字串，报 `数字格式错误 '<run>'`，不产生任何单词 |
+| 数值 > 2147483647 | 报 `整数常量越界 '<lexeme>'`，不产生 `CONST` |
+| 其它未定义字符 | 报 `非法字符 '<c>'`，只消费该字符；不可打印/非 ASCII 字节显示为 `'\xNN'` |
+| 注释到 EOF 未闭合 | 在 `/*` 起始位置报 `注释未闭合`，扫描结束 |
+| EOF 前没有 `#` | 在 EOF 处报 `缺少结束符 '#'`，仍输出 `END` |
+| 空文件 | 报 `1:1: 缺少结束符 '#'`，`tokens.txt` 只有 `(0, -)` |
 
 错误文本固定为 `行:列: 消息`（列号 1 基，位置取错误起始字符）。所有错误按扫描顺序全部输出；有错误时退出码为 1。
 
@@ -241,4 +241,4 @@ RelOp      -> < | <= | > | >= | = | <>
 - 位置在单词**起始**字符处记录；`advance()` 维护 `pos/line/col`，`\n` 重置列号。
 - 数字上限用 `unsigned long long` 累加，一旦 `> 2147483647` 立即置溢出标志，避免继续乘 10 溢出。
 - 参数直接使用 `main()` 的 `argc` / `argv`，通过 `std::filesystem::path` 构造路径。Windows 下非 ASCII 路径受本地字符编码限制，建议从工程目录运行并传入英文相对路径，例如 `test/cases/if_else/input.mini`。
-- 程序自身输出（文件名、错误消息、表格）全为 ASCII，避免控制台 GBK/UTF-8 乱码。
+- 错误消息与用法提示采用 UTF-8 中文编码（`build.bat` 指定 `-finput-charset=UTF-8 -fexec-charset=UTF-8`，`demo.bat` 通过 `chcp 65001` 切换控制台代码页）；关键词、运算符与输出文件名仍为 ASCII。

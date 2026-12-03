@@ -1,1 +1,1 @@
-1:6: integer constant out of range '2147483648'
+1:6: 整数常量越界 '2147483648'

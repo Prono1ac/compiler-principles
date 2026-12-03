@@ -1,2 +1,2 @@
-1:1: unterminated comment
-1:16: missing terminator '#'
+1:1: 注释未闭合
+1:16: 缺少结束符 '#'

@@ -1,1 +1,1 @@
-1:7: missing terminator '#'
+1:7: 缺少结束符 '#'

@@ -8,7 +8,7 @@ bool isAlphaByte(int c) {
 
 bool isDigitByte(int c) { return c >= '0' && c <= '9'; }//数字
 
-bool isAlphaNumByte(int c) { return isAlphaByte(c) || isDigitByte(c); }
+bool isAlphaNumByte(int c) { return isAlphaByte(c) || isDigitByte(c); }//数字或字母
 
 const unsigned long long kMaxConstant = 2147483647ULL;//2^31-1
 
@@ -16,12 +16,13 @@ const unsigned long long kMaxConstant = 2147483647ULL;//2^31-1
 std::string describeByte(int c) {
     if (c >= 0x20 && c <= 0x7E) {
         return std::string(1, static_cast<char>(c));
-    }
+    }//可见的
+
     static const char* const kHexDigits = "0123456789ABCDEF";
-    const unsigned byte = static_cast<unsigned>(c) & 0xFFu;
+    const unsigned byte = static_cast<unsigned>(c) & 0xFFu;//低八位
     std::string text = "\\x";
     text.push_back(kHexDigits[byte >> 4]);
-    text.push_back(kHexDigits[byte & 0x0Fu]);
+    text.push_back(kHexDigits[byte & 0x0Fu]);// 0x0A
     return text;
 }
 
@@ -43,11 +44,11 @@ std::vector<Token> Lexer::scanAll() {
     while (true) {
         skipWhitespace();
 
-        const int currentChar = peek();
+        const int currentChar = peek();//预读当前位置字符
 
         if (currentChar == -1) {
             // 文件读完却没有 #：记录错误，并补一个结束单词。
-            addError(line_, col_, "missing terminator '#'");
+            addError(line_, col_, "缺少结束符 '#'");
             addToken(TokClass::END, -1, "<EOF>", line_, col_);
             break;
         }
@@ -57,13 +58,14 @@ std::vector<Token> Lexer::scanAll() {
             advance();
             break; // '#' 之后一律不再扫描
         }
-
+//字母和数字
         if (isAlphaByte(currentChar)) {
             scanIdentifier();
         } 
         else if (isDigitByte(currentChar)) {
             scanNumber();
-        } else {
+        } 
+        else {
             scanOperator();
         }
     }
@@ -73,11 +75,11 @@ std::vector<Token> Lexer::scanAll() {
 int Lexer::peek(std::size_t k) const {
     if (pos_ + k >= src_.size()) return -1;
     return static_cast<unsigned char>(src_[pos_ + k]);
-}//size_t是存数组小标的类型，无符号，非负
+}//size_t是存数组下标的类型，无符号，非负
 
 
 int Lexer::advance() {
-    if (pos_ >= src_.size()) return -1;
+    if (pos_ >= src_.size()) return -1;//越界
 
     const int b = static_cast<unsigned char>(src_[pos_]);
 
@@ -109,7 +111,7 @@ bool Lexer::skipComment(int startLine, int startCol) {
     while (true) {
         const int c = peek();
         if (c == -1) {
-            addError(startLine, startCol, "unterminated comment");
+            addError(startLine, startCol, "注释未闭合");
             return false;
         }
         if (c == '*' && peek(1) == '/') {
@@ -170,6 +172,7 @@ void Lexer::scanNumber() {
     const int startLine = line_;
     const int startCol = col_;
     std::string lexeme;
+
     while (isDigitByte(peek())) {
         lexeme.push_back(static_cast<char>(advance()));
     }
@@ -178,7 +181,7 @@ void Lexer::scanNumber() {
         while (isAlphaNumByte(peek())) {
             lexeme.push_back(static_cast<char>(advance()));
         }
-        addError(startLine, startCol, "malformed number '" + lexeme + "'");
+        addError(startLine, startCol, "数字格式错误 '" + lexeme + "'");
         return;
     }
 
@@ -190,12 +193,12 @@ void Lexer::scanNumber() {
     for (const char ch : lexeme) {
         if (overflow) break;
         value = value * 10ULL + static_cast<unsigned long long>(ch - '0');
-
+//v=v*10+bias
         if (value > kMaxConstant) overflow = true;//越界判断
     }
 
     if (overflow) {
-        addError(startLine, startCol, "integer constant out of range '" + lexeme + "'");
+        addError(startLine, startCol, "整数常量越界 '" + lexeme + "'");
         return;
     }
 
@@ -218,7 +221,7 @@ void Lexer::scanOperator() {
             advance();
             addToken(TokClass::ASSIGN, -1, ":=", startLine, startCol);
         } else {
-            addError(startLine, startCol, "expected '=' after ':'");
+            addError(startLine, startCol, "':' 后缺少 '='");
         }
         return;
     case '<':
@@ -276,7 +279,7 @@ void Lexer::scanOperator() {
     default:
         // 错误恢复：跳过非法字符再返回，避免主循环卡在同一位置。
         advance();
-        addError(startLine, startCol, "illegal character '" + describeByte(currentChar) + "'");
+        addError(startLine, startCol, "非法字符 '" + describeByte(currentChar) + "'");
         return;
     }
     

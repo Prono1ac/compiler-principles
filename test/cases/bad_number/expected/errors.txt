@@ -1,1 +1,1 @@
-1:6: malformed number '12ab'
+1:6: 数字格式错误 '12ab'

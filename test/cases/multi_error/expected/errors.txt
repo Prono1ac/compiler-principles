@@ -1,2 +1,2 @@
-1:8: illegal character '@'
-1:15: expected '=' after ':'
+1:8: 非法字符 '@'
+1:15: ':' 后缺少 '='
